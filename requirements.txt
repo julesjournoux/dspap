@@ -1,0 +1,14 @@
+numpy
+pandas
+matplotlib
+scikit-learn
+PyYAML
+ipykernel
+contextily
+geopandas
+seaborn 
+scipy
+jupyter
+plotly
+statsmodels
+tqdm
