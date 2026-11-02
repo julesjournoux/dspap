@@ -8,7 +8,7 @@ Group project in data science and machine learning
 
 | Name | GitHub |
 | :--- | :--- |
-| Lisa Van Der Puijl | |
+| Lisa Van Der Puijl | | [lisavanderpuijl](https://github.com/lisavanderpuijl) |
 | Enzo Gramaglia | [Enzo-Gramaglia](https://github.com/Enzo-Gramaglia) |
 | Jules Journoux | [julesjournoux](https://github.com/julesjournoux) |
 | Nicolas Lapierre | [llanicolaslapierre-byte](https://github.com/llanicolaslapierre-byte) |
