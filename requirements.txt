@@ -12,3 +12,4 @@ jupyter
 plotly
 statsmodels
 tqdm
+pyarrow
