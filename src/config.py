@@ -60,3 +60,5 @@ MIN_QH_OBS_JOUR = 16
 
 # --- Imputation ---
 MAX_NAN_IMPUTATION = 12    # heures manquantes maximum par tronçon
+
+COULEURS = {"train": "C0", "nov_test": "C1", "feb": "C2", "mar_early": "C3", "mar_lockdown": "C4"}

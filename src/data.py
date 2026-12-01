@@ -1,122 +1,103 @@
+"""Chargement et nettoyage des données FCD (points GPS), et lecture du réseau routier (SIG)."""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+
+from src import config
+
+
 def haversine(lat1, lon1, lat2, lon2):
     """
-    slightly modified version: of http://stackoverflow.com/a/29546836/2901002
-    Calculate the great circle distance between two points
-    on the earth in km.
+    slightly modified version of http://stackoverflow.com/a/29546836/2901002
+    Calculate the great circle distance between two points on the earth in km.
     All (lat, lon) coordinates must have numeric dtypes and be of equal length.
     """
-    earth_radius=6371
+    earth_radius = 6371
     lat1, lon1, lat2, lon2 = np.radians([lat1, lon1, lat2, lon2])
-
-    a = np.sin((lat2-lat1)/2.0)**2 + \
-        np.cos(lat1) * np.cos(lat2) * np.sin((lon2-lon1)/2.0)**2
+    a = np.sin((lat2 - lat1) / 2.0) ** 2 + \
+        np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2.0) ** 2
     return earth_radius * 2 * np.arcsin(np.sqrt(a))
 
-def charger_jour(date):
-    """Même traitement que le notebook d'origine, pour un seul jour."""
-    df = pd.read_csv(f"{BASEPATH}\\{date}.csv", names=COLONNES_FCD)
 
+def charger_jour(date, basepath=config.BASEPATH,
+                 lat=(config.LAT_MIN, config.LAT_MAX), lon=(config.LON_MIN, config.LON_MAX),
+                 v_max=config.V_MAX, dt_min=config.DT_MIN, dt_max=config.DT_MAX):
+    """Charge un jour et recalcule la vitesse à partir des positions successives de chaque véhicule.
+
+    - points hors de la zone (lat, lon) supprimés (positions GPS invalides) ;
+    - doublons (même véhicule, même instant) supprimés ;
+    - la colonne brute `speed` est renommée `speed_orig`, la nouvelle `speed` = distance / temps ;
+    - vitesse mise à NaN si le pas de temps est < dt_min ou > dt_max (s), ou si elle dépasse v_max (km/h).
+      Mettre l'un de ces seuils à None pour le désactiver.
+    """
+    df = pd.read_csv(Path(basepath) / f"{date}.csv", names=config.COLONNES_FCD)
     df["datetime"] = pd.to_datetime(df["datetime"])
-    df = df.drop_duplicates(subset=["deviceID", "datetime"])        # réassigné cette fois
+
+    dans_zone = df["lat"].between(*lat) & df["lon"].between(*lon)
+    df = df[dans_zone]
+    df = df.drop_duplicates(subset=["deviceID", "datetime"])
+    df = df.sort_values(["deviceID", "datetime"]).reset_index(drop=True)
     df["hour"] = df["datetime"].dt.hour
     df["weekday"] = df["datetime"].dt.weekday
-    df = df.sort_values(["deviceID", "datetime"]).reset_index(drop=True)
-
     df = df.rename(columns={"speed": "speed_orig"})
 
     g = df.groupby("deviceID")
     lat_next, lon_next, time_next = g["lat"].shift(-1), g["lon"].shift(-1), g["datetime"].shift(-1)
-
     df["diff_time"] = (time_next - df["datetime"]).dt.total_seconds()
     df["diff_dist"] = 1000 * haversine(lat_next, lon_next, df["lat"], df["lon"])
     df["speed"] = 3.6 * df["diff_dist"] / df["diff_time"]
 
     mask = df["diff_time"] <= 0
-    if DT_MIN is not None: mask |= df["diff_time"] < DT_MIN
-    if DT_MAX is not None: mask |= df["diff_time"] > DT_MAX
-    if V_MAX is not None:  mask |= df["speed"] > V_MAX
+    if dt_min is not None:
+        mask |= df["diff_time"] < dt_min
+    if dt_max is not None:
+        mask |= df["diff_time"] > dt_max
+    if v_max is not None:
+        mask |= df["speed"] > v_max
     df.loc[mask, ["diff_time", "diff_dist", "speed"]] = np.nan
     return df
 
 
-def charger_jours(dates):
+def charger_jours(dates, basepath=config.BASEPATH):
+    """Charge plusieurs jours. Renvoie un dictionnaire {date: DataFrame}."""
     jours = {}
     for d in dates:
-        if os.path.exists(f"{BASEPATH}\\{d}.csv"):
-            jours[d] = charger_jour(d)
+        if (Path(basepath) / f"{d}.csv").exists():
+            jours[d] = charger_jour(d, basepath)
         else:
             print("Fichier manquant :", d)
     return jours
 
-def chemin_jour(date):
-    return os.path.join(BASEPATH, f"{date}.csv")
 
+def charger_reseau(sig_dir=config.SIG_DIR):
+    """Réseau routier (shapefile Lyon SIG) avec des noms de colonnes clairs.
 
-def charger_brut(date):
-    """Chargement + préprocessing du notebook de base, pour un jour."""
-    fcd = pd.read_csv(chemin_jour(date), names=COLONNES_FCD)
-    fcd['datetime'] = pd.to_datetime(fcd['datetime'])
-    fcd = fcd.drop_duplicates(subset=['deviceID', 'datetime'])
-    fcd['hour'] = fcd['datetime'].dt.hour
-    fcd['weekday'] = fcd['datetime'].dt.weekday
-    fcd = fcd.sort_values(by=["deviceID", "datetime"]).reset_index(drop=True)
-    return fcd
-
-
-def charger_reseau(fcd_dir):
-    # Lit le shapefile et garde les colonnes utiles, avec des noms clairs.
-    sig = gpd.read_file(os.path.join(fcd_dir, "Lyon SIG"))
+    Colonnes : link_id, rue, func_class (1 = autoroute ... 5 = rue locale), speed_cat (NAVTEQ),
+    nominal_kmh (borne haute de la catégorie), dir_travel, geometry, longueur_m.
+    Ce tableau peut aussi être passé à congestion.estimate_free_flow et congestion_anim.animate_ratio.
+    """
+    sig = gpd.read_file(sig_dir)
     reseau = gpd.GeoDataFrame({
-        "link_id":    sig["LINK_ID"].astype("int64"),
-        "rue":        sig["ST_NAME"].fillna("(sans nom)"),
-        "func_class": sig["FUNC_CLASS"].astype(int),   # 1 = autoroute ... 5 = rue locale
-        "speed_cat":  sig["SPEED_CAT"].astype(int),
-        "geometry":   sig["geometry"],
+        "link_id":     sig["LINK_ID"].astype("int64"),
+        "rue":         sig["ST_NAME"].fillna("(sans nom)"),
+        "func_class":  sig["FUNC_CLASS"].astype(int),
+        "speed_cat":   sig["SPEED_CAT"].astype(int),
+        "dir_travel":  sig["DIR_TRAVEL"],
+        "geometry":    sig["geometry"],
     }, crs=sig.crs)
-    # longueur en mètres : on projette en Lambert-93 (EPSG:2154) puis on mesure
-    reseau["longueur_m"] = reseau.to_crs(epsg=2154).length
+    reseau["nominal_kmh"] = reseau["speed_cat"].map(config.CAT_KMH)
+    # longueur en mètres : on projette en Lambert-93 puis on mesure
+    reseau["longueur_m"] = reseau.to_crs(epsg=config.CRS_METRIQUE).length
     return reseau
 
 
-def moyenne_par_quart_heure(points):
-    # points : un tableau avec une ligne par point GPS (colonnes link_id, datetime, speed, deviceID)
-    points = points.copy()
-    # on arrondit l'heure au quart d'heure inférieur : 08:07 -> 08:00, 08:22 -> 08:15
-    points["quart_heure"] = points["datetime"].dt.floor("15min")
-    table = points.groupby(["link_id", "quart_heure"]).agg(
-        vitesse_moy=("speed", "mean"),
-        vitesse_med=("speed", "median"),
-        nb_points=("speed", "size"),
-        nb_vehicules=("deviceID", "nunique"),
-    ).reset_index()
-    return table
-
-def charger_un_jour(jour, fcd_dir, cache_dir):
-    # Renvoie la table (tronçon x quart d'heure) d'un jour, depuis le cache si elle existe déjà.
-    dossier = os.path.join(cache_dir, f"agg_moyenne_15min_stop{ARRET_MAX_S}")
-    os.makedirs(dossier, exist_ok=True)
-    fichier_cache = os.path.join(dossier, f"{jour}.parquet")
-
-    if os.path.exists(fichier_cache):
-        return pd.read_parquet(fichier_cache)
-
-    points, _ = cg.load_day(os.path.join(fcd_dir, f"{jour}.csv"), stop_max_s=ARRET_MAX_S)
-    table = moyenne_par_quart_heure(points)
-    table.to_parquet(fichier_cache, index=False)
-    return table
-
-
-def charger_tous_les_jours(liste_jours, fcd_dir, cache_dir, min_points):
-    morceaux = []
-    for i, jour in enumerate(liste_jours):
-        print(f"  {i + 1}/{len(liste_jours)}  {jour}", end="\r")
-        table = charger_un_jour(jour, fcd_dir, cache_dir)
-        table = table[table["nb_points"] >= min_points].copy()   # on enlève les quarts d'heure trop pauvres
-        table["date"] = jour
-        morceaux.append(table)
-    donnees = pd.concat(morceaux, ignore_index=True)
-    # informations de calendrier (fonctions du module du groupe)
-    donnees["periode"]   = donnees["date"].map(cg.period_of)      # train, nov_test, feb, mar_early, mar_lockdown
-    donnees["type_jour"] = donnees["date"].map(cg.day_type)       # weekday, weekend, holiday
-    donnees["heure"]     = donnees["quart_heure"].dt.hour + donnees["quart_heure"].dt.minute / 60
-    return donnees
+def periode_de(date):
+    """Nom de la période de config.PERIODS qui contient la date, ou None."""
+    d = pd.Timestamp(date)
+    for nom, (debut, fin) in config.PERIODS.items():
+        if pd.Timestamp(debut) <= d <= pd.Timestamp(fin):
+            return nom
+    return None

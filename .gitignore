@@ -1,0 +1,9 @@
+.venv/
+data/
+data_processed/
+figures/
+resultats/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+CLAUDE.md
