@@ -61,7 +61,7 @@ dspap/
 
 ## Installation
 
-Python 3.10 or newer (we used 3.14). In a terminal, at the root of the repository:
+We used Python 3.14 (other versions are not tested). In a terminal, at the root of the repository:
 
 ```powershell
 python -m venv .venv
@@ -74,7 +74,7 @@ On macOS or Linux, activate the environment with `source .venv/bin/activate`.
 ## Data
 
 The data are not in the repository because they are too large (more than 4 GB). Each team member
-keeps a local copy, in `data/`:
+keeps a local copy. The data come from the course (archive `data_for_projects.zip`, folder `fcd_data`). Copy the files directly into `data/`, not into a sub-folder:
 
 - one file per day, `data/YYYY-MM-DD.csv`, from `2019-11-04` to `2020-03-24`, without header and with the
   columns `deviceID, lat, lon, speed, heading, datetime, link_id` (anonymised GPS positions, NAVTEQ `LINK_ID`);
@@ -94,10 +94,12 @@ lockdown is not normal.
 1. Install the packages (see [Installation](#installation)).
 2. Put the data in `data/` (see [Data](#data)).
 3. Start Jupyter from the repository root (or from `notebooks/`) and run `notebooks/main_final_project.ipynb`
-   from top to bottom.
+   from top to bottom, with the kernel of the `.venv` environment (in VS Code, choose it with "Select Kernel").
 
 The first run reads every daily file and writes a cache in `data_processed/`, which takes a while; the
-next runs reuse it. All paths are relative to the repository, nothing needs to be edited.
+next runs reuse it. All paths are relative to the repository, nothing needs to be edited. A full run took about 15 minutes on one of our machines.
+
+The results are displayed in the notebook and are not written to files: the final table is in section 3.8 and the robustness checks are in section 3.9.
 
 ### Note on the numbers
 
@@ -117,7 +119,6 @@ congested when its speed is below 60 % of the free-flow speed for at least k = 2
 intervals, the free-flow speed being learnt on the training week. For the forecasting of sections 4 and 5
 (notebook section 3) there is no minimum duration and the free-flow speed is learnt on the training days of
 the forecasting split. The parameters are in `src/config.py`.
-
 
 ## Use of AI tools
 
