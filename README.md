@@ -113,3 +113,8 @@ congested when its speed is below 60 % of the free-flow speed for at least k = 2
 intervals, the free-flow speed being learnt on the training week. For the forecasting of sections 4 and 5
 (notebook section 3) there is no minimum duration and the free-flow speed is learnt on the training days of
 the forecasting split. The parameters are in `src/config.py`.
+
+
+## Use of AI tools
+
+We used generative AI (Claude, by Anthropic) as an assistant during this project, in particular for: using Git (cleaning branches, merging, writing commit messages), producing figures, writing mathematical formulas in LaTeX, and debugging code. All results were checked by the team members, who take full responsibility for the content of this repository and of the report.
