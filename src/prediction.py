@@ -1,8 +1,8 @@
 """Prévision de la congestion à court terme : « ce tronçon sera-t-il congestionné dans 30 minutes ? »
 
-Reprend la méthode du notebook 04 de Jules (baselines, graphe des tronçons, arbre de décision),
-branchée sur le `panel` de congestion.py pour utiliser la même définition de la congestion que le reste du main
-(vitesse GPS brute, médiane par quart d'heure, vitesse libre apprise sur la semaine `train`, theta et k de config).
+Reproduit les sections 4-5 du rapport final (baselines, graphe des tronçons, arbres de décision) à partir du
+`panel` de congestion.py : vitesse GPS brute, médiane par quart d'heure, vitesse à vide apprise sur les jours
+d'entraînement, congestion = ratio < theta sans règle de durée minimale.
 """
 
 import gc
@@ -27,26 +27,37 @@ STEP = pd.Timedelta(config.BIN)
 # 1. Cellules et découpage train / test
 # ----------------------------------------------------------------------------------------------
 def preparer_cellules(panel, jours, theta=config.THETA, train_share=config.TRAIN_SHARE):
-    """Cellules (tronçon x quart d'heure) des tronçons de référence pour les jours donnés.
+    """Cellules (tronçon x quart d'heure) pour les jours donnés, avec la définition du rapport (sections 4-5).
 
-    - `congested` : étiquette du main (ratio < theta pendant au moins k quarts d'heure) -> sert de CIBLE ;
-    - `slow`      : ratio < theta à l'instant t, sans règle de durée -> seule information sur l'état actuel
-                    utilisable comme variable, car l'étiquette `congested` à t dépend aussi de t + 15 min.
-    Découpage chronologique par jour : les premiers `train_share` des jours en train, le reste en test.
+    - tronçons gardés : au moins `config.MIN_BINS` cellules sur l'ensemble des jours ;
+    - découpage chronologique par jour entier : les premiers `train_share` des jours en train, le reste en test ;
+    - vitesse à vide : percentile `config.FF_PCTL` des vitesses médianes des jours de TRAIN uniquement
+      (pas de fuite vers le test), pour les tronçons ayant au moins `config.MIN_BINS_FF` cellules de train ;
+    - `congested` : ratio < theta, sans règle de durée minimale -> sert de CIBLE et d'état actuel.
+    `panel` doit contenir link_id, bin, date et med_speed (le ratio du panel n'est pas utilisé).
     """
-    c = panel[panel.ref & panel.date.isin(jours)][["link_id", "bin", "date", "ratio", "congested"]].copy()
-    c["congested"] = c["congested"].astype(int)
-    c["slow"] = (c["ratio"] < theta).astype(int)
+    c = panel[panel.date.isin(jours)][["link_id", "bin", "date", "med_speed"]].copy()
+    n_cells = c.groupby("link_id").bin.transform("size")
+    c = c[n_cells >= config.MIN_BINS].copy()
+
     jours_c = sorted(c.date.unique())
     coupure = jours_c[int(len(jours_c) * train_share) - 1]
     c["split"] = np.where(c.date <= coupure, "train", "test")
+
+    vitesses_train = c[c.split == "train"].groupby("link_id").med_speed
+    vitesse_libre = vitesses_train.quantile(config.FF_PCTL / 100)[vitesses_train.size() >= config.MIN_BINS_FF]
+    vitesse_libre = vitesse_libre[vitesse_libre > 0]          # vitesse nulle : ratio non défini
+    c["ratio"] = c.med_speed / c.link_id.map(vitesse_libre)
+    c = c.dropna(subset=["ratio"]).drop(columns="med_speed")
+    c["congested"] = (c.ratio < theta).astype(int)
+    c["slow"] = c["congested"]       # sans règle de durée, l'état à t et la cible à t coïncident
     return c.reset_index(drop=True), coupure
 
 
-def reetiqueter(c, theta, k=config.MIN_RUN):
+def reetiqueter(c, theta):
     """Recalcule la cible et l'état actuel pour un autre seuil theta (test de robustesse)."""
-    c["congested"] = cg.label_panel(c, theta, k).astype(int).to_numpy()
-    c["slow"] = (c["ratio"] < theta).astype(int)
+    c["congested"] = (c["ratio"] < theta).astype(int)
+    c["slow"] = c["congested"]
     return c
 
 
