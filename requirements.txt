@@ -6,10 +6,11 @@ PyYAML
 ipykernel
 contextily
 geopandas
-seaborn 
+seaborn
 scipy
 jupyter
 plotly
 statsmodels
 tqdm
 pyarrow
+networkx

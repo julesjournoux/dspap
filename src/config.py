@@ -42,7 +42,8 @@ MIN_OBS = 3                # (MIN_POINTS) points GPS minimum par case tronçon x
 
 # --- Vitesse libre ---
 FF_PCTL = 85               # (PERCENTILE_REF)
-MIN_BINS = 20              # (MIN_QH_REF) ; 6 dans le 01
+MIN_BINS = 20              # (MIN_QH_REF) cellules minimum par tronçon
+MIN_BINS_FF = 6            # cellules de train minimum pour estimer la vitesse à vide d'un tronçon (section 4-5)
 MIN_FF = 10                # (V_REF_MIN) km/h
 
 # --- Congestion ---
@@ -65,7 +66,7 @@ COULEURS = {"train": "C0", "nov_test": "C1", "feb": "C2", "mar_early": "C3", "ma
 
 
 
-# --- Prévision (section 4) : à ajouter à la fin de src/config.py ---
+# --- Prévision (sections 4-5 du rapport) ---
 RANDOM_STATE = 42                                    # une seule graine pour tout le notebook
 TRAIN_SHARE = 0.75                                   # part des jours en train (découpage chronologique)
 HORIZON = 2                                          # horizon principal : 2 pas = 30 min
