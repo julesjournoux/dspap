@@ -62,3 +62,13 @@ MIN_QH_OBS_JOUR = 16
 MAX_NAN_IMPUTATION = 12    # heures manquantes maximum par tronçon
 
 COULEURS = {"train": "C0", "nov_test": "C1", "feb": "C2", "mar_early": "C3", "mar_lockdown": "C4"}
+
+
+
+# --- Prévision (section 4) : à ajouter à la fin de src/config.py ---
+RANDOM_STATE = 42                                    # une seule graine pour tout le notebook
+TRAIN_SHARE = 0.75                                   # part des jours en train (découpage chronologique)
+HORIZON = 2                                          # horizon principal : 2 pas = 30 min
+HORIZONS = (1, 2, 4)                                 # 15, 30, 60 min
+MAX_GAP_S, DIST_TO_LINK, MIN_PASSAGES = 900, 800, 5  # passage < 15 min, tronçons à < 800 m, >= 5 passages
+K_GRAPH_NEIGHBORS = 3                                # nombre de voisins utilisés comme variables
