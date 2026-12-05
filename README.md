@@ -27,7 +27,7 @@ The model predicts whether a link will be congested **30 minutes later**. It is 
 `TimeSeriesSplit`. We compare it with three simple rules: always "free-flow", "same state as now"
 (persistence), and "usual state of this link at this time" (historical mean).
 
-Results on 5 test days that the model never saw (ROC-AUC: 0.5 = random, 1 = perfect):
+Results of the report, on 5 test days that the model never saw (ROC-AUC: 0.5 = random, 1 = perfect):
 
 | Model | ROC-AUC | Recall | Precision |
 | :--- | :---: | :---: | :---: |
@@ -98,6 +98,10 @@ lockdown is not normal.
 
 The first run reads every daily file and writes a cache in `data_processed/`, which takes a while; the
 next runs reuse it. All paths are relative to the repository, nothing needs to be edited.
+
+### Note on the numbers
+
+The notebook reproduces the method and the conclusions of the report, but its figures differ slightly from those printed in the report (for example ROC-AUC 0.909 instead of 0.904 for the final tree). After the report was written, we tested other values for some parameters, such as the minimum number of observations per cell and the speed used for the label. The ranking of the models is the same: the final tree beats the historical mean, which beats persistence.
 
 ## Report and code
 
